@@ -10,6 +10,15 @@ class FFmpegError(RuntimeError):
     pass
 
 
+# Every intermediate/final encode is capped to this height (never upscaled).
+# Phone footage is often 4K; encoding at full resolution through several
+# cut/transition/grade passes is the single biggest processing-time cost on
+# constrained hardware, and nothing in these modes needs more than 1080p for
+# social/web delivery.
+MAX_PROCESSING_HEIGHT = 1080
+_SCALE_CAP_FILTER = f"scale=-2:'min(ih\\,{MAX_PROCESSING_HEIGHT})'"
+
+
 def run(cmd: list[str], timeout: Optional[int] = None) -> subprocess.CompletedProcess:
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if proc.returncode != 0:
@@ -95,7 +104,8 @@ def trim(src: Path, out_path: Path, start: float, end: float, reencode: bool = T
         cmd = [
             "ffmpeg", "-y", "-ss", f"{start:.3f}", "-i", str(src),
             "-t", f"{duration:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-vf", _SCALE_CAP_FILTER,
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
             "-c:a", "aac", "-b:a", "160k",
             str(out_path),
         ]
@@ -115,6 +125,7 @@ def concat_segments(segment_paths: list[Path], out_path: Path, work_dir: Path):
             f.write(f"file '{p.resolve()}'\n")
     run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(list_file),
+        "-vf", _SCALE_CAP_FILTER,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
         "-c:a", "aac", "-b:a", "160k",
         str(out_path),

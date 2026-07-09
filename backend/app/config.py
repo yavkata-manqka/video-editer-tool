@@ -12,7 +12,7 @@ MUSIC_DIR = ASSETS_DIR / "music"
 for d in (UPLOADS_DIR, OUTPUTS_DIR, MUSIC_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-WHISPER_MODEL_SIZE = os.environ.get("WHISPER_MODEL_SIZE", "small")
+WHISPER_MODEL_SIZE = os.environ.get("WHISPER_MODEL_SIZE", "tiny")
 WHISPER_DEVICE = os.environ.get("WHISPER_DEVICE", "cpu")
 WHISPER_COMPUTE_TYPE = os.environ.get("WHISPER_COMPUTE_TYPE", "int8")
 

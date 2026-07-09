@@ -8,7 +8,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: WHISPER_MODEL_SIZE
-        value: base
+        value: tiny
       - key: WHISPER_DEVICE
         value: cpu
       - key: WHISPER_COMPUTE_TYPE

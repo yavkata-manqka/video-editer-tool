@@ -41,6 +41,7 @@ def transcribe(audio_path: Path) -> list[Segment]:
     segments, _info = model.transcribe(
         str(audio_path), word_timestamps=True, vad_filter=True,
         vad_parameters={"min_silence_duration_ms": 300},
+        beam_size=1, best_of=1,
     )
     result = []
     for seg in segments:

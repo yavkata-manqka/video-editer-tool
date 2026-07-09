@@ -48,6 +48,18 @@ def _split_single_clip(src: Path, work_dir: Path, duration: float) -> list[Path]
     return paths or [src]
 
 
+def _normalize_segments(paths: list[Path], work_dir: Path) -> list[Path]:
+    """Ensures every segment has gone through the same capped-resolution, fast-preset
+    re-encode (raw uploads skip this otherwise), so xfade sees consistent, small frames."""
+    normalized = []
+    for i, p in enumerate(paths):
+        duration = ffmpeg_utils.get_duration(p)
+        out = work_dir / f"norm_{i:02d}.mp4"
+        ffmpeg_utils.trim(p, out, 0.0, duration, reencode=True)
+        normalized.append(out)
+    return normalized
+
+
 def _pairwise_xfade(a: Path, b: Path, out_path: Path, transition_duration: float, transition_type: str = "fade"):
     dur_a = ffmpeg_utils.get_duration(a)
     offset = max(0.0, dur_a - transition_duration)
@@ -139,7 +151,7 @@ def run_professional_edit(
         duration = ffmpeg_utils.get_duration(src_paths[0])
         segments = _split_single_clip(src_paths[0], work_dir, duration)
     else:
-        segments = src_paths
+        segments = _normalize_segments(src_paths, work_dir)
 
     transition_duration = max(0.3, min(1.0, 0.6 / profile.cut_pace_multiplier))
 

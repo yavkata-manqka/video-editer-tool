@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Pre-download the Whisper model at build time so the first real request
 # doesn't pay a multi-hundred-MB download + cold-start penalty.
-ARG WHISPER_MODEL_SIZE=base
+ARG WHISPER_MODEL_SIZE=tiny
 ENV WHISPER_MODEL_SIZE=${WHISPER_MODEL_SIZE}
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('${WHISPER_MODEL_SIZE}', device='cpu', compute_type='int8')"
 
