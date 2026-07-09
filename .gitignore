@@ -1,0 +1,13 @@
+storage/uploads/*
+storage/clips/*
+storage/output/*
+storage/metadata.json
+!storage/uploads/.gitkeep
+!storage/clips/.gitkeep
+!storage/output/.gitkeep
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Video Editor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Video Editor</h1>
+    <p class="subtitle">Upload → Trim → Reorder → Join → Download</p>
+  </header>
+
+  <section class="panel" id="upload-panel">
+    <h2>1. Upload a video</h2>
+    <input type="file" id="file-input" accept="video/*" />
+    <div id="upload-status" class="status"></div>
+  </section>
+
+  <section class="panel" id="trim-panel" hidden>
+    <h2>2. Trim a clip</h2>
+    <video id="preview-player" controls></video>
+    <div class="trim-controls">
+      <label>
+        Start (s)
+        <input type="number" id="start-input" min="0" step="0.1" value="0" />
+      </label>
+      <label>
+        End (s)
+        <input type="number" id="end-input" min="0" step="0.1" value="0" />
+      </label>
+      <button id="use-current-start">Use current time as start</button>
+      <button id="use-current-end">Use current time as end</button>
+      <button id="add-clip-btn" class="primary">Add trimmed clip</button>
+    </div>
+    <div id="trim-status" class="status"></div>
+  </section>
+
+  <section class="panel" id="clips-panel">
+    <h2>3. Clip order</h2>
+    <p class="hint">Clips are joined in this order. Use the arrows to reorder, or remove one you don't want.</p>
+    <ul id="clip-list"></ul>
+    <div class="join-controls">
+      <button id="join-btn" class="primary" disabled>Join &amp; Export</button>
+      <div id="join-status" class="status"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="result-panel" hidden>
+    <h2>4. Download</h2>
+    <video id="result-player" controls></video>
+    <div>
+      <a id="download-link" class="primary button" download>Download final video</a>
+    </div>
+  </section>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

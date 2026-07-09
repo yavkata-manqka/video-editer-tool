@@ -1,0 +1,160 @@
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #14161a;
+  color: #e6e6e6;
+  margin: 0;
+  padding: 0;
+}
+
+.app {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 24px 16px 80px;
+}
+
+header h1 {
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  color: #9aa0a6;
+  margin-top: 0;
+}
+
+.panel {
+  background: #1e2126;
+  border: 1px solid #2c3038;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.panel h2 {
+  margin-top: 0;
+  font-size: 1.05rem;
+}
+
+.hint {
+  color: #9aa0a6;
+  font-size: 0.9rem;
+  margin-top: -6px;
+}
+
+video {
+  width: 100%;
+  max-height: 420px;
+  background: #000;
+  border-radius: 6px;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.trim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  color: #9aa0a6;
+  gap: 4px;
+}
+
+input[type="number"] {
+  width: 100px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #3a3f47;
+  background: #14161a;
+  color: #e6e6e6;
+}
+
+input[type="file"] {
+  color: #e6e6e6;
+}
+
+button {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #3a3f47;
+  background: #262a31;
+  color: #e6e6e6;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+button:hover:not(:disabled) {
+  background: #31353d;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.primary, a.button {
+  background: #3a7bfd;
+  border-color: #3a7bfd;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button.primary:hover:not(:disabled), a.button:hover {
+  background: #5b8fff;
+}
+
+.status {
+  margin-top: 10px;
+  font-size: 0.88rem;
+  min-height: 1.2em;
+}
+
+.status.error { color: #ff6b6b; }
+.status.success { color: #4dd68c; }
+.status.working { color: #f4c542; }
+
+#clip-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+
+#clip-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #14161a;
+  border: 1px solid #2c3038;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+#clip-list .clip-info {
+  flex: 1;
+  font-size: 0.88rem;
+}
+
+#clip-list .clip-source {
+  color: #9aa0a6;
+  font-size: 0.78rem;
+}
+
+#clip-list .clip-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.join-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
