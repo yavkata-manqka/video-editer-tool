@@ -2,16 +2,22 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ai_edit
+import render
+from transcribe import DEFAULT_WHISPER_MODEL, transcribe_video
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STORAGE_DIR = BASE_DIR / "storage"
@@ -20,6 +26,7 @@ CLIPS_DIR = STORAGE_DIR / "clips"
 OUTPUT_DIR = STORAGE_DIR / "output"
 FRONTEND_DIR = BASE_DIR / "frontend"
 METADATA_FILE = STORAGE_DIR / "metadata.json"
+CONFIG_FILE = STORAGE_DIR / "config.json"
 
 for d in (UPLOADS_DIR, CLIPS_DIR, OUTPUT_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -79,7 +86,16 @@ def run_ffprobe(path: Path) -> dict:
     duration = float(fmt.get("duration", 0.0))
     width = stream.get("width")
     height = stream.get("height")
-    return {"duration": duration, "width": width, "height": height}
+    fps = 30.0
+    rate = stream.get("r_frame_rate")
+    if rate and "/" in rate:
+        num, _, den = rate.partition("/")
+        try:
+            den_f = float(den)
+            fps = float(num) / den_f if den_f else 30.0
+        except ValueError:
+            fps = 30.0
+    return {"duration": duration, "width": width, "height": height, "fps": fps}
 
 
 def run_ffmpeg(args: list[str]) -> None:
@@ -276,6 +292,142 @@ def join_clips(req: JoinRequest):
     _remember("outputs", output_id, info)
 
     return {"output_id": output_id, **info, "url": f"/api/media/output/{output_id}"}
+
+
+# ---------------------------------------------------------------------------
+# Settings (Anthropic API key, whisper model) - stored locally, never committed
+# ---------------------------------------------------------------------------
+def _load_config() -> dict:
+    if CONFIG_FILE.exists():
+        try:
+            return json.loads(CONFIG_FILE.read_text())
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+def _save_config(data: dict) -> None:
+    CONFIG_FILE.write_text(json.dumps(data, indent=2))
+
+
+class SettingsRequest(BaseModel):
+    anthropic_api_key: Optional[str] = None
+    whisper_model: Optional[str] = None
+
+
+@app.get("/api/settings")
+def get_settings():
+    config = _load_config()
+    return {
+        "has_api_key": bool(config.get("anthropic_api_key")),
+        "whisper_model": config.get("whisper_model", DEFAULT_WHISPER_MODEL),
+    }
+
+
+@app.post("/api/settings")
+def update_settings(req: SettingsRequest):
+    config = _load_config()
+    if req.anthropic_api_key is not None and req.anthropic_api_key.strip():
+        config["anthropic_api_key"] = req.anthropic_api_key.strip()
+    if req.whisper_model is not None and req.whisper_model.strip():
+        config["whisper_model"] = req.whisper_model.strip()
+    _save_config(config)
+    return {"has_api_key": bool(config.get("anthropic_api_key")), "whisper_model": config.get("whisper_model", DEFAULT_WHISPER_MODEL)}
+
+
+# ---------------------------------------------------------------------------
+# Smart Edit (AI-assisted): transcribe -> (optional reference analysis) ->
+# Claude-generated edit plan -> ffmpeg render.
+# ---------------------------------------------------------------------------
+class SmartEditRequest(BaseModel):
+    upload_id: str
+    category: Literal["interview_social", "professional", "match_reference"]
+    style_param: str = ""
+    captions_choice: str = "auto"
+    user_prompt: str = ""
+    reference_upload_id: Optional[str] = None
+
+
+@app.post("/api/smart-edit")
+def smart_edit(req: SmartEditRequest):
+    config = _load_config()
+    api_key = config.get("anthropic_api_key")
+    if not api_key:
+        raise HTTPException(status_code=400, detail="No Anthropic API key configured yet. Add one in Settings first.")
+
+    data = _load_metadata()
+    upload_info = data.get("uploads", {}).get(req.upload_id)
+    if not upload_info:
+        raise HTTPException(status_code=404, detail="Upload not found.")
+    src = UPLOADS_DIR / upload_info["filename"]
+    if not src.exists():
+        raise HTTPException(status_code=404, detail="Uploaded file is missing on disk.")
+
+    if req.category == "match_reference" and not req.reference_upload_id:
+        raise HTTPException(status_code=400, detail="A reference video is required for 'match_reference'.")
+
+    probe = run_ffprobe(src)
+    whisper_model = config.get("whisper_model", DEFAULT_WHISPER_MODEL)
+
+    try:
+        transcript = transcribe_video(src, model_size=whisper_model, video_duration=probe["duration"])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {e}")
+
+    reference_profile = None
+    if req.category == "match_reference":
+        ref_info = data.get("uploads", {}).get(req.reference_upload_id)
+        if not ref_info:
+            raise HTTPException(status_code=404, detail="Reference upload not found.")
+        ref_path = UPLOADS_DIR / ref_info["filename"]
+        if not ref_path.exists():
+            raise HTTPException(status_code=404, detail="Reference file is missing on disk.")
+        ref_probe = run_ffprobe(ref_path)
+        try:
+            ref_transcript = transcribe_video(ref_path, model_size=whisper_model, video_duration=ref_probe["duration"])
+            reference_profile = ai_edit.analyze_reference_style(ref_transcript, ref_path, ref_probe["duration"], api_key)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Reference video analysis failed: {e}")
+
+    try:
+        plan = ai_edit.generate_edit_plan(
+            transcript,
+            probe["duration"],
+            req.category,
+            req.style_param,
+            req.captions_choice,
+            req.user_prompt,
+            reference_profile,
+            api_key,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI edit planning failed: {e}")
+
+    output_id = new_id()
+    dest = OUTPUT_DIR / f"{output_id}.mp4"
+    try:
+        render.render_smart_edit(src, transcript, plan, dest, probe["width"], probe["height"], probe["fps"])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Rendering the edit failed: {e}")
+
+    out_probe = run_ffprobe(dest)
+    info = {
+        "filename": dest.name,
+        "source_upload_id": req.upload_id,
+        "category": req.category,
+        "plan": plan,
+        "duration": out_probe["duration"],
+        "created_at": time.time(),
+    }
+    _remember("outputs", output_id, info)
+
+    return {
+        "output_id": output_id,
+        "duration": out_probe["duration"],
+        "url": f"/api/media/output/{output_id}",
+        "editor_notes": plan.get("editor_notes", ""),
+        "plan": plan,
+    }
 
 
 # ---------------------------------------------------------------------------

@@ -2,6 +2,7 @@ storage/uploads/*
 storage/clips/*
 storage/output/*
 storage/metadata.json
+storage/config.json
 !storage/uploads/.gitkeep
 !storage/clips/.gitkeep
 !storage/output/.gitkeep

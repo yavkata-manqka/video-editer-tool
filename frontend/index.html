@@ -14,10 +14,110 @@
     <p class="subtitle">Upload → Trim → Reorder → Join → Download</p>
   </header>
 
+  <section class="panel" id="settings-panel">
+    <h2 id="settings-toggle" class="collapsible">⚙ AI Settings <span class="chev">▸</span></h2>
+    <div id="settings-body" hidden>
+      <p class="hint">Smart Edit uses Claude to make editorial decisions. Paste your Anthropic API key below
+        (from <span class="mono">console.anthropic.com</span>) — it's saved locally on this machine only, never
+        uploaded anywhere else.</p>
+      <div class="trim-controls">
+        <label style="flex:1; min-width:260px;">
+          Anthropic API key
+          <input type="password" id="api-key-input" placeholder="sk-ant-..." style="width:100%;" />
+        </label>
+        <label>
+          Whisper model
+          <select id="whisper-model-select">
+            <option value="tiny">tiny (fastest)</option>
+            <option value="base">base</option>
+            <option value="small" selected>small (recommended)</option>
+            <option value="medium">medium (slower, more accurate)</option>
+          </select>
+        </label>
+        <button id="save-settings-btn" class="primary">Save</button>
+      </div>
+      <div id="settings-status" class="status"></div>
+    </div>
+  </section>
+
   <section class="panel" id="upload-panel">
     <h2>1. Upload a video</h2>
     <input type="file" id="file-input" accept="video/*" />
     <div id="upload-status" class="status"></div>
+  </section>
+
+  <section class="panel" id="smart-edit-panel" hidden>
+    <h2>✨ AI Smart Edit</h2>
+    <p class="hint">Let Claude plan and render an edit of this video automatically.</p>
+
+    <div class="trim-controls">
+      <label>
+        Style category
+        <select id="se-category">
+          <option value="interview_social">Interview / Social media</option>
+          <option value="professional">Professional / High quality</option>
+          <option value="match_reference">Match a reference video</option>
+        </select>
+      </label>
+
+      <label id="se-age-group-wrap">
+        Audience age group
+        <select id="se-age-group">
+          <option value="kids">Kids (6-9)</option>
+          <option value="tweens">Tweens (10-12)</option>
+          <option value="teens" selected>Teens (13-17)</option>
+          <option value="adults">Adults</option>
+        </select>
+      </label>
+
+      <label id="se-video-style-wrap" hidden>
+        Professional style
+        <select id="se-video-style">
+          <option value="movie" selected>Movie-style</option>
+          <option value="teaser">Teaser / Trailer</option>
+          <option value="documentary">Documentary</option>
+          <option value="corporate">Corporate</option>
+        </select>
+      </label>
+
+      <label>
+        Captions
+        <select id="se-captions">
+          <option value="auto" selected>Auto (let AI decide)</option>
+          <option value="bold_center">Bold center</option>
+          <option value="minimal_bottom">Minimal bottom</option>
+          <option value="karaoke_highlight">Karaoke highlight</option>
+          <option value="cinematic_subtitle">Cinematic subtitle</option>
+          <option value="none">No captions</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="se-reference-wrap" class="trim-controls" hidden style="margin-top:10px;">
+      <label style="flex:1;">
+        Reference video (edit mine to match this one's style)
+        <input type="file" id="se-reference-input" accept="video/*" />
+      </label>
+      <div id="se-reference-status" class="status"></div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <label>
+        Notes / prompt (optional)
+        <textarea id="se-prompt" rows="3" style="width:100%; margin-top:4px; padding:8px; border-radius:6px; border:1px solid #3a3f47; background:#14161a; color:#e6e6e6; font-family:inherit;" placeholder="e.g. keep it under 30 seconds, emphasize the product reveal, upbeat tone..."></textarea>
+      </label>
+    </div>
+
+    <div style="margin-top:12px;">
+      <button id="se-generate-btn" class="primary">Generate Smart Edit</button>
+    </div>
+    <div id="se-status" class="status"></div>
+
+    <div id="se-result" hidden style="margin-top:16px;">
+      <video id="se-result-player" controls></video>
+      <p id="se-editor-notes" class="hint"></p>
+      <a id="se-download-link" class="primary button" download>Download smart edit</a>
+    </div>
   </section>
 
   <section class="panel" id="trim-panel" hidden>

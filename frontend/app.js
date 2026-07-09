@@ -59,6 +59,7 @@ fileInput.addEventListener("change", async () => {
     endInput.max = data.duration.toFixed(1);
 
     trimPanel.hidden = false;
+    el("smart-edit-panel").hidden = false;
     setStatus(
       uploadStatus,
       `Uploaded "${data.original_name}" — duration ${fmtTime(data.duration)}`,
@@ -197,3 +198,150 @@ joinBtn.addEventListener("click", async () => {
 });
 
 renderClipList();
+
+// ---------------------------------------------------------------------------
+// Settings (Anthropic API key / whisper model)
+// ---------------------------------------------------------------------------
+const settingsToggle = el("settings-toggle");
+const settingsBody = el("settings-body");
+const settingsChev = settingsToggle.querySelector(".chev");
+const apiKeyInput = el("api-key-input");
+const whisperModelSelect = el("whisper-model-select");
+const settingsStatus = el("settings-status");
+
+settingsToggle.addEventListener("click", () => {
+  settingsBody.hidden = !settingsBody.hidden;
+  settingsChev.classList.toggle("open", !settingsBody.hidden);
+});
+
+async function loadSettings() {
+  try {
+    const res = await fetch("/api/settings");
+    const data = await res.json();
+    whisperModelSelect.value = data.whisper_model || "small";
+    apiKeyInput.placeholder = data.has_api_key ? "•••••••••••••••• (saved — enter a new key to replace it)" : "sk-ant-...";
+    if (!data.has_api_key) {
+      settingsBody.hidden = false;
+      settingsChev.classList.add("open");
+    }
+  } catch (err) {
+    // Non-fatal; settings panel just stays with defaults.
+  }
+}
+
+el("save-settings-btn").addEventListener("click", async () => {
+  setStatus(settingsStatus, "Saving...", "working");
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        anthropic_api_key: apiKeyInput.value,
+        whisper_model: whisperModelSelect.value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to save settings");
+    apiKeyInput.value = "";
+    apiKeyInput.placeholder = data.has_api_key ? "•••••••••••••••• (saved — enter a new key to replace it)" : "sk-ant-...";
+    setStatus(settingsStatus, "Settings saved.", "success");
+  } catch (err) {
+    setStatus(settingsStatus, err.message, "error");
+  }
+});
+
+loadSettings();
+
+// ---------------------------------------------------------------------------
+// AI Smart Edit
+// ---------------------------------------------------------------------------
+const smartEditPanel = el("smart-edit-panel");
+const seCategory = el("se-category");
+const seAgeGroupWrap = el("se-age-group-wrap");
+const seAgeGroup = el("se-age-group");
+const seVideoStyleWrap = el("se-video-style-wrap");
+const seVideoStyle = el("se-video-style");
+const seReferenceWrap = el("se-reference-wrap");
+const seReferenceInput = el("se-reference-input");
+const seReferenceStatus = el("se-reference-status");
+const seCaptions = el("se-captions");
+const sePrompt = el("se-prompt");
+const seGenerateBtn = el("se-generate-btn");
+const seStatus = el("se-status");
+const seResult = el("se-result");
+const seResultPlayer = el("se-result-player");
+const seEditorNotes = el("se-editor-notes");
+const seDownloadLink = el("se-download-link");
+
+let seReferenceUploadId = null;
+
+function updateSmartEditVisibility() {
+  const category = seCategory.value;
+  seAgeGroupWrap.hidden = category !== "interview_social";
+  seVideoStyleWrap.hidden = category !== "professional";
+  seReferenceWrap.hidden = category !== "match_reference";
+}
+
+seCategory.addEventListener("change", updateSmartEditVisibility);
+updateSmartEditVisibility();
+
+seReferenceInput.addEventListener("change", async () => {
+  const file = seReferenceInput.files[0];
+  if (!file) return;
+  setStatus(seReferenceStatus, `Uploading reference "${file.name}"...`, "working");
+  const formData = new FormData();
+  formData.append("file", file);
+  try {
+    const res = await fetch("/api/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Reference upload failed");
+    seReferenceUploadId = data.upload_id;
+    setStatus(seReferenceStatus, `Reference "${data.original_name}" ready.`, "success");
+  } catch (err) {
+    setStatus(seReferenceStatus, err.message, "error");
+  }
+});
+
+seGenerateBtn.addEventListener("click", async () => {
+  if (!state.uploadId) return;
+  const category = seCategory.value;
+  if (category === "match_reference" && !seReferenceUploadId) {
+    setStatus(seStatus, "Upload a reference video first.", "error");
+    return;
+  }
+
+  const styleParam = category === "interview_social" ? seAgeGroup.value
+    : category === "professional" ? seVideoStyle.value
+    : "";
+
+  seGenerateBtn.disabled = true;
+  setStatus(seStatus, "Working... transcribing audio, planning the edit, then rendering. This can take a few minutes.", "working");
+
+  try {
+    const res = await fetch("/api/smart-edit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        upload_id: state.uploadId,
+        category,
+        style_param: styleParam,
+        captions_choice: seCaptions.value,
+        user_prompt: sePrompt.value,
+        reference_upload_id: category === "match_reference" ? seReferenceUploadId : null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Smart edit failed");
+
+    seResultPlayer.src = data.url;
+    seDownloadLink.href = `/api/download/${data.output_id}`;
+    seEditorNotes.textContent = data.editor_notes || "";
+    seResult.hidden = false;
+    seResult.scrollIntoView({ behavior: "smooth" });
+    setStatus(seStatus, `Smart edit ready (${fmtTime(data.duration)}).`, "success");
+  } catch (err) {
+    setStatus(seStatus, err.message, "error");
+  } finally {
+    seGenerateBtn.disabled = false;
+  }
+});
