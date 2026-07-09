@@ -2,9 +2,10 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import interviews, jobs
+from app.routers import interviews, jobs, professional, same_video
 from app.services.age_profiles import AGE_PROFILES
 
 app = FastAPI(title="AI Video Editor")
@@ -17,6 +18,8 @@ app.add_middleware(
 )
 
 app.include_router(interviews.router)
+app.include_router(professional.router)
+app.include_router(same_video.router)
 app.include_router(jobs.router)
 
 
@@ -32,4 +35,11 @@ def age_categories():
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 if FRONTEND_DIST.exists():
-    app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="frontend-assets")
+
+    @app.get("/{full_path:path}")
+    def spa_fallback(full_path: str):
+        candidate = FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_DIST / "index.html")
