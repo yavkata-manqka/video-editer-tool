@@ -14,4 +14,4 @@ services:
       - key: WHISPER_COMPUTE_TYPE
         value: int8
       - key: MAX_UPLOAD_BYTES
-        value: "314572800"
+        value: "1610612736"
