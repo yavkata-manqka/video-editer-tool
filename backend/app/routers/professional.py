@@ -17,6 +17,7 @@ def generate(
     music: UploadFile | None = None,
     prompt: str = Form(""),
     age_category: str = Form(DEFAULT_AGE_KEY),
+    burn_captions: bool = Form(False),
 ):
     if age_category not in AGE_PROFILES:
         age_category = DEFAULT_AGE_KEY
@@ -48,6 +49,7 @@ def generate(
             age_key=age_category,
             music_path=music_path,
             prompt_text=prompt,
+            burn_captions=burn_captions,
             progress_cb=progress_cb,
         )
         update_job(job_id, status="done", progress="Done", result_path=str(out_path), meta=meta)

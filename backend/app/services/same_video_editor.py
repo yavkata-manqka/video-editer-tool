@@ -20,9 +20,11 @@ as "experimental" in the UI for that reason.
 import statistics
 from pathlib import Path
 
-from app.services import ffmpeg_utils
-from app.services.ffmpeg_utils import concat_segments, get_duration, trim
+from app.services import captions, ffmpeg_utils
+from app.services.age_profiles import PROFANITY_WORDS, get_profile
+from app.services.ffmpeg_utils import concat_segments, extract_audio, get_duration, trim
 from app.services.professional_editor import merge_with_transitions
+from app.services.transcribe import transcribe
 
 HARD_THRESHOLD = 0.4
 SOFT_THRESHOLD = 0.12
@@ -92,6 +94,8 @@ def run_same_video_edit(
     raw_paths: list[Path],
     work_dir: Path,
     out_path: Path,
+    age_key: str,
+    burn_captions: bool,
     progress_cb,
 ):
     progress_cb("Analyzing reference video's cut pacing")
@@ -124,8 +128,27 @@ def run_same_video_edit(
     else:
         merged = piece_paths[0]
 
-    progress_cb("Rendering final export")
-    ffmpeg_utils.run(["ffmpeg", "-y", "-i", str(merged), "-c", "copy", str(out_path)])
+    if burn_captions and ffmpeg_utils.has_audio(merged):
+        progress_cb("Generating captions")
+        profile = get_profile(age_key)
+        cap_audio = work_dir / "sv_audio.wav"
+        extract_audio(merged, cap_audio)
+        cap_segments = transcribe(cap_audio)
+        srt_path = work_dir / "sv_captions.srt"
+        filter_words = PROFANITY_WORDS if profile.filter_profanity else None
+        captions.write_srt(cap_segments, srt_path, filter_words=filter_words)
+        video_filters = captions.burn_in_filter(srt_path, profile)
+        progress_cb("Rendering final export")
+        ffmpeg_utils.run([
+            "ffmpeg", "-y", "-i", str(merged),
+            "-vf", video_filters,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:a", "copy",
+            str(out_path),
+        ])
+    else:
+        progress_cb("Rendering final export")
+        ffmpeg_utils.run(["ffmpeg", "-y", "-i", str(merged), "-c", "copy", str(out_path)])
 
     return {
         "reference_cut_count": analysis["cut_count"],

@@ -13,6 +13,7 @@ export default function SameVideoMode() {
   const [rawFiles, setRawFiles] = useState<File[]>([])
   const [prompt, setPrompt] = useState('')
   const [age, setAge] = useState('all_ages')
+  const [burnCaptions, setBurnCaptions] = useState(false)
   const [job, setJob] = useState<JobStatus | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
@@ -28,6 +29,7 @@ export default function SameVideoMode() {
       rawFiles.forEach((f) => form.append('files', f))
       form.append('prompt', prompt)
       form.append('age_category', age)
+      form.append('burn_captions', String(burnCaptions))
       const { job_id } = await submitGenerateWithProgress('/api/same-video/generate', form, setUploadPercent)
       setUploadPercent(null)
       pollJob(job_id, setJob)
@@ -62,6 +64,11 @@ export default function SameVideoMode() {
       <PromptField value={prompt} onChange={setPrompt} />
 
       <AgeCategorySelector value={age} onChange={setAge} />
+
+      <label className="flex items-center gap-2 text-sm text-neutral-300">
+        <input type="checkbox" checked={burnCaptions} onChange={(e) => setBurnCaptions(e.target.checked)} className="h-4 w-4 accent-violet-600" />
+        Burn in captions
+      </label>
 
       <GenerateButton onClick={handleGenerate} disabled={reference.length === 0 || rawFiles.length === 0} loading={submitting || isProcessing} />
 

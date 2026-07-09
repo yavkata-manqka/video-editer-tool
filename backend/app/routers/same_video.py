@@ -15,6 +15,7 @@ def generate(
     files: list[UploadFile],
     prompt: str = Form(""),
     age_category: str = Form(DEFAULT_AGE_KEY),
+    burn_captions: bool = Form(False),
 ):
     if age_category not in AGE_PROFILES:
         age_category = DEFAULT_AGE_KEY
@@ -41,6 +42,8 @@ def generate(
             raw_paths=raw_paths,
             work_dir=work_dir,
             out_path=out_path,
+            age_key=age_category,
+            burn_captions=burn_captions,
             progress_cb=progress_cb,
         )
         meta["note"] = "Experimental mode: matches cut length/pacing and transition style only (no color grade or music matching yet)."

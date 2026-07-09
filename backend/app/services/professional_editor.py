@@ -16,9 +16,10 @@ Pipeline:
 from pathlib import Path
 
 from app.config import MUSIC_DIR
-from app.services import ffmpeg_utils
-from app.services.age_profiles import AgeProfile, get_profile
-from app.services.ffmpeg_utils import FFmpegError, run
+from app.services import captions, ffmpeg_utils
+from app.services.age_profiles import PROFANITY_WORDS, AgeProfile, get_profile
+from app.services.ffmpeg_utils import FFmpegError, extract_audio, run
+from app.services.transcribe import transcribe
 
 MIN_SEGMENT_SECONDS = 2.0
 MAX_SEGMENTS_FROM_SPLIT = 8
@@ -128,6 +129,7 @@ def run_professional_edit(
     age_key: str,
     music_path: Path | None,
     prompt_text: str,
+    burn_captions: bool,
     progress_cb,
 ):
     profile = get_profile(age_key)
@@ -144,12 +146,22 @@ def run_professional_edit(
     progress_cb("Cutting and blending transitions")
     merged = merge_with_transitions(segments, work_dir, transition_duration)
 
+    video_filters = color_grade_filter(profile)
+    if burn_captions and ffmpeg_utils.has_audio(merged):
+        progress_cb("Generating captions")
+        cap_audio = work_dir / "prof_audio.wav"
+        extract_audio(merged, cap_audio)
+        cap_segments = transcribe(cap_audio)
+        srt_path = work_dir / "prof_captions.srt"
+        filter_words = PROFANITY_WORDS if profile.filter_profanity else None
+        captions.write_srt(cap_segments, srt_path, filter_words=filter_words)
+        video_filters = f"{video_filters},{captions.burn_in_filter(srt_path, profile)}"
+
     progress_cb("Applying cinematic color grade")
     graded = work_dir / "graded.mp4"
-    grade_filters = color_grade_filter(profile)
     run([
         "ffmpeg", "-y", "-i", str(merged),
-        "-vf", grade_filters,
+        "-vf", video_filters,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
         "-c:a", "copy",
         str(graded),
