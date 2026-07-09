@@ -5,7 +5,8 @@ import PromptField from '../components/PromptField'
 import AgeCategorySelector from '../components/AgeCategorySelector'
 import GenerateButton from '../components/GenerateButton'
 import JobProgress from '../components/JobProgress'
-import { submitGenerate, pollJob, type JobStatus } from '../api/client'
+import UploadProgressBar from '../components/UploadProgressBar'
+import { submitGenerateWithProgress, pollJob, type JobStatus } from '../api/client'
 
 export default function SameVideoMode() {
   const [reference, setReference] = useState<File[]>([])
@@ -14,20 +15,24 @@ export default function SameVideoMode() {
   const [age, setAge] = useState('all_ages')
   const [job, setJob] = useState<JobStatus | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null)
 
   const handleGenerate = async () => {
     if (reference.length === 0 || rawFiles.length === 0) return
     setSubmitting(true)
     setJob(null)
+    setUploadPercent(0)
     try {
       const form = new FormData()
       form.append('reference', reference[0])
       rawFiles.forEach((f) => form.append('files', f))
       form.append('prompt', prompt)
       form.append('age_category', age)
-      const { job_id } = await submitGenerate('/api/same-video/generate', form)
+      const { job_id } = await submitGenerateWithProgress('/api/same-video/generate', form, setUploadPercent)
+      setUploadPercent(null)
       pollJob(job_id, setJob)
     } catch (e) {
+      setUploadPercent(null)
       setJob({
         id: '',
         mode: 'same-video',
@@ -60,6 +65,7 @@ export default function SameVideoMode() {
 
       <GenerateButton onClick={handleGenerate} disabled={reference.length === 0 || rawFiles.length === 0} loading={submitting || isProcessing} />
 
+      {uploadPercent !== null && <UploadProgressBar percent={uploadPercent} />}
       <JobProgress job={job} />
     </ModeLayout>
   )

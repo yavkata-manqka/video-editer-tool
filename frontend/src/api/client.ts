@@ -25,6 +25,39 @@ export async function submitGenerate(endpoint: string, formData: FormData): Prom
   return res.json()
 }
 
+export function submitGenerateWithProgress(
+  endpoint: string,
+  formData: FormData,
+  onUploadProgress: (percent: number) => void,
+): Promise<{ job_id: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', endpoint)
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onUploadProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText))
+        } catch {
+          reject(new Error('Invalid response from server'))
+        }
+      } else {
+        reject(new Error(`Request failed (${xhr.status}): ${xhr.responseText || xhr.statusText}`))
+      }
+    }
+
+    xhr.onerror = () => reject(new Error('Network error during upload'))
+
+    xhr.send(formData)
+  })
+}
+
 export async function getJobStatus(jobId: string): Promise<JobStatus> {
   const res = await fetch(`/api/jobs/${jobId}`)
   if (!res.ok) throw new Error('Failed to fetch job status')
