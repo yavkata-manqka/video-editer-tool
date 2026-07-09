@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+backend/app/storage/uploads/*
+backend/app/storage/outputs/*
+!backend/app/storage/uploads/.gitkeep
+!backend/app/storage/outputs/.gitkeep
+node_modules/
+frontend/dist/
+.env
+*.log
+.DS_Store
